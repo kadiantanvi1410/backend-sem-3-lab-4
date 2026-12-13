@@ -1,0 +1,2269 @@
+<!DOCTYPE html>
+<html lang="en" data-mode="dark" data-radius="sharp" data-motion>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0a0d14" />
+  <title>Secure Connect — Auth, RBAC, Notes &amp; Real-Time Socket Workbench</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&family=Geist:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    /*
+      Design system grounded in taste-skill:
+      - Palette: blue-black-cornflower (#0a0d14 bg, #131824 surface, #e9edf3 ink, #8891a1 muted, #5ab9fc accent)
+      - Typography: Geist (400/500/600) + Geist Mono (400/500)
+      - Craft: 1px hairlines, 2-level surface hierarchy, 90%+ neutral canvas, single sky-blue accent,
+        linear/terminal/chat fragments, tactile hover & press transitions (cubic-bezier(.2, .8, .2, 1))
+    */
+    :root {
+      --bg: #080a0f;
+      --bg-shell: #0d1017;
+      --surface: #131824;
+      --surface-2: #192030;
+      --surface-input: #090c12;
+      --ink: #e9edf3;
+      --ink-2: #c5ccd8;
+      --muted: #8891a1;
+      --soft: #5c6577;
+      --accent: #5ab9fc;
+      --accent-ink: #071019;
+      --accent-tint: rgba(90, 185, 252, 0.12);
+      --accent-line: rgba(90, 185, 252, 0.32);
+
+      --ok: #34d399;
+      --ok-tint: rgba(52, 211, 153, 0.11);
+      --ok-line: rgba(52, 211, 153, 0.28);
+
+      --warn: #fbbf24;
+      --warn-tint: rgba(251, 191, 36, 0.12);
+      --warn-line: rgba(251, 191, 36, 0.3);
+
+      --danger: #fb7185;
+      --danger-tint: rgba(251, 113, 133, 0.11);
+      --danger-line: rgba(251, 113, 133, 0.28);
+
+      --line: rgba(233, 237, 243, 0.08);
+      --line-strong: rgba(233, 237, 243, 0.16);
+      --hi: rgba(255, 255, 255, 0.05);
+
+      --r-lg: 12px;
+      --r-md: 8px;
+      --r-sm: 6px;
+
+      --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+      --font-sans: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--ink);
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(960px 380px at 18% -8%, rgba(90, 185, 252, 0.075), transparent 65%),
+        radial-gradient(720px 320px at 86% -12%, rgba(90, 185, 252, 0.04), transparent 60%);
+      -webkit-font-smoothing: antialiased;
+      font-feature-settings: "tnum" 1, "cv11" 1;
+      overflow-x: hidden;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    button {
+      background: none;
+      border: 0;
+      cursor: pointer;
+    }
+
+    svg {
+      display: block;
+      flex: none;
+    }
+
+    /* Scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(233, 237, 243, 0.14); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(233, 237, 243, 0.24); }
+
+    /* Focus visibility */
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* App Window Shell */
+    .shell {
+      width: 100%;
+      max-width: 1520px;
+      min-height: 100vh;
+      margin: 0 auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .frame {
+      flex: 1;
+      width: 100%;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-shell);
+      border: 1px solid var(--line-strong);
+      border-radius: var(--r-lg);
+      box-shadow:
+        inset 0 1px 0 var(--hi),
+        0 24px 64px -20px rgba(0, 0, 0, 0.72);
+      overflow: hidden;
+    }
+
+    /* Top Chrome Bar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      min-height: 54px;
+      padding: 10px 18px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(19, 24, 36, 0.55);
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+      max-width: 100%;
+      flex: 1 1 auto;
+    }
+
+    .dots {
+      display: flex;
+      gap: 6px;
+      padding-right: 4px;
+    }
+
+    .dots i {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: rgba(233, 237, 243, 0.14);
+      box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.08);
+    }
+
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      background: var(--surface-2);
+      border: 1px solid var(--line-strong);
+      display: grid;
+      place-items: center;
+      color: var(--accent);
+    }
+
+    .brand-title {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      flex-wrap: wrap;
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    .brand-title h1 {
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      color: var(--ink);
+    }
+
+    .tag-mono {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+      background: rgba(233, 237, 243, 0.05);
+      border: 1px solid var(--line);
+      padding: 2px 7px;
+      border-radius: 5px;
+      white-space: nowrap;
+    }
+
+    .session-cluster {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Status Chips (taste-skill .ui-chip) */
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 26px;
+      padding: 0 10px;
+      border-radius: var(--r-sm);
+      font-size: 12px;
+      font-weight: 500;
+      line-height: 1;
+      white-space: nowrap;
+      background: var(--surface);
+      color: var(--muted);
+      border: 1px solid var(--line);
+      font-family: var(--font-mono);
+    }
+
+    .chip::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+      opacity: 0.6;
+      flex: none;
+    }
+
+    .chip--plain::before { display: none; }
+
+    .chip--ok {
+      color: var(--ok);
+      background: var(--ok-tint);
+      border-color: var(--ok-line);
+    }
+    .chip--ok::before { opacity: 1; }
+
+    .chip--accent {
+      color: var(--accent);
+      background: var(--accent-tint);
+      border-color: var(--accent-line);
+    }
+    .chip--accent::before { opacity: 1; }
+
+    .chip--warn {
+      color: var(--warn);
+      background: var(--warn-tint);
+      border-color: var(--warn-line);
+    }
+    .chip--warn::before { opacity: 1; }
+
+    .chip--danger {
+      color: var(--danger);
+      background: var(--danger-tint);
+      border-color: var(--danger-line);
+    }
+    .chip--danger::before { opacity: 1; }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 32px;
+      padding: 0 12px;
+      border-radius: var(--r-sm);
+      font-size: 12.5px;
+      font-weight: 500;
+      line-height: 1;
+      white-space: nowrap;
+      border: 1px solid var(--line-strong);
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: inset 0 1px 0 var(--hi);
+      transition: transform 150ms var(--ease), background-color 150ms var(--ease), border-color 150ms var(--ease), color 150ms var(--ease);
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--surface-2);
+      border-color: rgba(233, 237, 243, 0.26);
+      transform: translateY(-1px);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: translateY(0) scale(0.985);
+    }
+
+    .btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    .btn--primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-ink);
+      font-weight: 600;
+      box-shadow: none;
+    }
+
+    .btn--primary:hover:not(:disabled) {
+      background: #77c6fd;
+      border-color: #77c6fd;
+    }
+
+    .btn--ghost {
+      background: transparent;
+      border-color: var(--line);
+      color: var(--muted);
+      box-shadow: none;
+    }
+
+    .btn--ghost:hover:not(:disabled) {
+      background: rgba(233, 237, 243, 0.05);
+      color: var(--ink);
+    }
+
+    .btn--danger {
+      background: var(--danger-tint);
+      border-color: var(--danger-line);
+      color: var(--danger);
+      box-shadow: none;
+    }
+
+    .btn--danger:hover:not(:disabled) {
+      background: rgba(251, 113, 133, 0.18);
+      border-color: rgba(251, 113, 133, 0.45);
+    }
+
+    .btn--sm {
+      height: 26px;
+      padding: 0 9px;
+      font-size: 12px;
+    }
+
+    .btn-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    /* Main Split Workbench Layout */
+    .workbench {
+      display: grid;
+      grid-template-columns: 370px minmax(0, 1fr);
+      grid-template-rows: minmax(470px, 1fr) 265px;
+      flex: 1;
+      min-height: 0;
+      min-width: 0;
+      width: 100%;
+      max-width: 100%;
+    }
+
+    /* Left Sidebar: Auth & RBAC */
+    .pane-auth {
+      grid-column: 1;
+      grid-row: 1 / 3;
+      border-right: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      background: rgba(13, 16, 23, 0.72);
+    }
+
+    /* Center-Top Split: Notes + Chat */
+    .pane-upper {
+      grid-column: 2;
+      grid-row: 1;
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+      border-bottom: 1px solid var(--line);
+      min-height: 0;
+    }
+
+    .pane-notes {
+      border-right: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    .pane-chat {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    /* Bottom Dock: EventEmitter Terminal */
+    .pane-events {
+      grid-column: 2;
+      grid-row: 2;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      background: #0a0c12;
+    }
+
+    @media (max-width: 1220px) {
+      .workbench {
+        grid-template-columns: 340px minmax(0, 1fr);
+        grid-template-rows: auto auto 280px;
+      }
+      .pane-auth {
+        grid-row: 1 / 4;
+      }
+      .pane-upper {
+        grid-template-columns: 1fr;
+      }
+      .pane-notes {
+        border-right: 0;
+        border-bottom: 1px solid var(--line);
+        min-height: 430px;
+      }
+      .pane-chat {
+        min-height: 440px;
+      }
+    }
+
+    @media (max-width: 900px) {
+      .shell { padding: 8px; }
+      .workbench {
+        display: flex;
+        flex-direction: column;
+      }
+      .pane-auth {
+        border-right: 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .pane-upper {
+        display: flex;
+        flex-direction: column;
+      }
+      .pane-notes {
+        border-right: 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .pane-events {
+        min-height: 300px;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .dots { display: none; }
+      .topbar { padding: 10px 12px; gap: 10px; }
+      .pane-head, .term-head { padding: 8px 12px; gap: 8px; }
+      .pane-body { padding: 12px; }
+      .notes-compose { padding: 12px; }
+      .telemetry-bar, .telemetry-pre { padding-left: 12px; padding-right: 12px; }
+      .seg-tabs { max-width: 100%; flex-wrap: wrap; }
+      .jwt-claims { white-space: pre-wrap; word-break: break-word; }
+    }
+
+    .pane-head,
+    .term-head {
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    .pane-body,
+    .telemetry,
+    .telemetry-bar,
+    .presence-bar,
+    .room-strip,
+    .chat-compose,
+    .notes-compose {
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    /* Section / Pane Chrome */
+    .pane-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-height: 44px;
+      padding: 8px 16px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(19, 24, 36, 0.38);
+      flex-wrap: wrap;
+    }
+
+    .pane-head-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .pane-head h2,
+    .term-head h2 {
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--ink);
+    }
+
+    .pane-body {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      flex: 1;
+      min-height: 0;
+    }
+
+    /* Segmented Tabs */
+    .seg-tabs {
+      display: inline-flex;
+      background: var(--surface-input);
+      border: 1px solid var(--line);
+      border-radius: var(--r-sm);
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .seg-tab {
+      height: 26px;
+      padding: 0 10px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+      transition: background-color 150ms var(--ease), color 150ms var(--ease);
+    }
+
+    .seg-tab:hover {
+      color: var(--ink);
+    }
+
+    .seg-tab.active {
+      background: var(--surface-2);
+      color: var(--ink);
+      box-shadow: inset 0 0 0 1px var(--line-strong);
+    }
+
+    /* Form Fields */
+    .field-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 11px;
+    }
+
+    .field-grid--2 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    @media (max-width: 480px) {
+      .field-grid--2 { grid-template-columns: 1fr; }
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field label {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+
+    input, select, textarea {
+      width: 100%;
+      background: var(--surface-input);
+      border: 1px solid var(--line-strong);
+      border-radius: var(--r-sm);
+      color: var(--ink);
+      font-size: 13px;
+      padding: 8px 10px;
+      outline: none;
+      transition: border-color 140ms var(--ease), box-shadow 140ms var(--ease);
+    }
+
+    input, select {
+      height: 36px;
+    }
+
+    textarea {
+      min-height: 68px;
+      resize: vertical;
+      line-height: 1.45;
+    }
+
+    input::placeholder, textarea::placeholder {
+      color: var(--soft);
+    }
+
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(90, 185, 252, 0.15);
+    }
+
+    /* Identity / JWT Summary Card */
+    .jwt-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .jwt-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .user-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .avatar {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+      font-weight: 600;
+      flex: none;
+      background: var(--accent-tint);
+      color: var(--accent);
+      border: 1px solid var(--accent-line);
+    }
+
+    .avatar--sm {
+      width: 24px;
+      height: 24px;
+      font-size: 11px;
+    }
+
+    .user-meta {
+      min-width: 0;
+    }
+
+    .user-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .user-sub {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .jwt-claims {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 1.5;
+      color: var(--ink-2);
+      background: var(--surface-input);
+      border: 1px solid var(--line);
+      border-radius: var(--r-sm);
+      padding: 8px 10px;
+      overflow-x: auto;
+      white-space: pre;
+    }
+
+    /* Admin Table (taste-skill .ui-win rows) */
+    .table-box {
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+      overflow: auto;
+      max-height: 230px;
+      background: var(--surface-input);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+
+    th, td {
+      padding: 8px 10px;
+      text-align: left;
+      border-bottom: 1px solid var(--line);
+    }
+
+    th {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--muted);
+      background: var(--surface);
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+
+    tr:last-child td { border-bottom: none; }
+    tbody tr:hover td { background: rgba(233, 237, 243, 0.03); }
+
+    /* Compact Auth Specs Card when logged out */
+    .specs-list {
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+      background: var(--surface);
+      overflow: hidden;
+    }
+
+    .specs-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 12px;
+      font-size: 12px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .specs-row:last-child {
+      border-bottom: none;
+    }
+
+    .specs-k {
+      color: var(--muted);
+    }
+
+    .specs-v {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--ink-2);
+    }
+
+    /* Compact HTTP Telemetry Footer */
+    .telemetry {
+      margin-top: auto;
+      border-top: 1px solid var(--line);
+      background: var(--surface-input);
+    }
+
+    .telemetry-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 14px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .telemetry-url {
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .http-status {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 4px;
+      flex: none;
+    }
+
+    .http-status--idle { color: var(--soft); background: rgba(233, 237, 243, 0.05); }
+    .http-status--2xx { color: var(--ok); background: var(--ok-tint); }
+    .http-status--4xx { color: var(--danger); background: var(--danger-tint); }
+
+    .telemetry-pre {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 1.5;
+      color: var(--ink-2);
+      padding: 10px 14px;
+      max-height: 128px;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* Secure Notes Workspace */
+    .notes-compose {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(19, 24, 36, 0.25);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .notes-list {
+      flex: 1;
+      min-height: 150px;
+      overflow-y: auto;
+      background: var(--surface-input);
+    }
+
+    .note-row {
+      padding: 11px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      border-bottom: 1px solid var(--line);
+      transition: background-color 150ms var(--ease);
+    }
+
+    .note-row:last-child { border-bottom: none; }
+    .note-row:hover { background: rgba(233, 237, 243, 0.025); }
+
+    .note-row-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .note-title {
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--ink);
+    }
+
+    .note-actions {
+      display: flex;
+      gap: 6px;
+      flex: none;
+    }
+
+    .note-content {
+      font-size: 13px;
+      color: var(--ink-2);
+      white-space: pre-wrap;
+      line-height: 1.45;
+    }
+
+    .note-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--soft);
+      margin-top: 2px;
+    }
+
+    .empty-box {
+      padding: 28px 16px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    /* Socket.IO Chat (adapted from taste-skill ui/chat) */
+    .room-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .room-tabs {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .room-btn {
+      height: 25px;
+      padding: 0 7px;
+      border-radius: var(--r-sm);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px solid var(--line);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: background-color 150ms var(--ease), border-color 150ms var(--ease), color 150ms var(--ease);
+    }
+
+    .room-btn:hover {
+      color: var(--ink);
+      border-color: var(--line-strong);
+    }
+
+    .room-btn.active {
+      color: var(--accent);
+      background: var(--accent-tint);
+      border-color: var(--accent-line);
+    }
+
+    .room-count {
+      font-size: 10.5px;
+      padding: 0 5px;
+      border-radius: 4px;
+      background: rgba(233, 237, 243, 0.08);
+      color: var(--ink-2);
+    }
+
+    .pane-auth,
+    .pane-upper,
+    .pane-notes,
+    .pane-chat,
+    .pane-events {
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    .custom-room {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+      max-width: 100%;
+    }
+
+    .custom-room input {
+      width: 108px;
+      min-width: 0;
+      height: 26px;
+      padding: 0 8px;
+      font-size: 11.5px;
+      font-family: var(--font-mono);
+    }
+
+    .presence-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 7px 10px;
+      border-radius: var(--r-sm);
+      background: var(--surface);
+      border: 1px solid var(--line);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .presence-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: var(--ok-tint);
+      color: var(--ok);
+      border: 1px solid var(--ok-line);
+    }
+
+    .chat-feed {
+      flex: 1;
+      min-height: 210px;
+      max-height: 310px;
+      overflow-y: auto;
+      padding: 12px;
+      border-radius: var(--r-md);
+      background: var(--surface-input);
+      border: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .chat-system {
+      align-self: center;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--soft);
+      padding: 2px 8px;
+    }
+
+    .msg-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      max-width: 85%;
+      align-self: flex-start;
+    }
+
+    .msg-row--me {
+      align-self: flex-end;
+      flex-direction: row-reverse;
+    }
+
+    .msg-bubble {
+      padding: 8px 12px;
+      border-radius: 12px 12px 12px 4px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .msg-row--me .msg-bubble {
+      border-radius: 12px 12px 4px 12px;
+      background: var(--accent-tint);
+      border-color: var(--accent-line);
+    }
+
+    .msg-head {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      font-size: 11.5px;
+    }
+
+    .msg-author {
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .msg-row--me .msg-author {
+      color: var(--accent);
+    }
+
+    .msg-time {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--soft);
+    }
+
+    .msg-text {
+      font-size: 13px;
+      color: var(--ink-2);
+      word-break: break-word;
+    }
+
+    .typing-bar {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-height: 18px;
+      font-size: 12px;
+      color: var(--accent);
+    }
+
+    .typing-dots {
+      display: inline-flex;
+      gap: 3px;
+    }
+
+    .typing-dots i {
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: var(--accent);
+      animation: chatDot 900ms ease-in-out infinite;
+    }
+
+    .typing-dots i:nth-child(2) { animation-delay: 150ms; }
+    .typing-dots i:nth-child(3) { animation-delay: 300ms; }
+
+    @keyframes chatDot {
+      0%, 60%, 100% { transform: none; opacity: 0.4; }
+      30% { transform: translateY(-3px); opacity: 1; }
+    }
+
+    .chat-compose {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--surface-input);
+      border: 1px solid var(--line-strong);
+      border-radius: var(--r-md);
+      padding: 4px 4px 4px 12px;
+      transition: border-color 140ms var(--ease);
+    }
+
+    .chat-compose:focus-within {
+      border-color: var(--accent);
+    }
+
+    .chat-compose input {
+      border: none;
+      background: transparent;
+      box-shadow: none;
+      padding: 0;
+      height: 30px;
+    }
+
+    .chat-compose input:focus {
+      box-shadow: none;
+    }
+
+    .chat-send-icon {
+      width: 30px;
+      height: 30px;
+      padding: 0;
+      border-radius: 6px;
+      flex: none;
+    }
+
+    /* EventEmitter Audit Terminal (adapted from taste-skill ui/terminal-run) */
+    .term-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-height: 40px;
+      padding: 6px 16px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(19, 24, 36, 0.5);
+      flex-wrap: wrap;
+    }
+
+    .term-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px 0;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 20px;
+    }
+
+    .term-line {
+      display: grid;
+      grid-template-columns: 74px 158px minmax(0, 1fr);
+      align-items: baseline;
+      gap: 12px;
+      padding: 3px 16px;
+      border-left: 2px solid transparent;
+    }
+
+    .term-line:hover {
+      background: rgba(233, 237, 243, 0.025);
+    }
+
+    .term-line--reg { border-left-color: var(--accent); }
+    .term-line--login { border-left-color: var(--ok); }
+    .term-line--note { border-left-color: var(--ink-2); }
+    .term-line--sec {
+      border-left-color: var(--danger);
+      background: rgba(251, 113, 133, 0.05);
+    }
+
+    .term-ts { color: var(--soft); }
+    .term-type { color: var(--muted); }
+    .term-line--sec .term-type,
+    .term-line--sec .term-msg { color: var(--danger); }
+    .term-line--reg .term-type { color: var(--accent); }
+    .term-line--login .term-type { color: var(--ok); }
+    .term-msg { color: var(--ink-2); word-break: break-word; }
+
+    @media (max-width: 700px) {
+      .term-line {
+        grid-template-columns: 1fr;
+        gap: 2px;
+        padding: 6px 14px;
+      }
+    }
+
+    .hidden { display: none !important; }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.001ms !important;
+        transition-duration: 0.001ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="frame">
+      <!-- Top Application Bar -->
+      <header class="topbar">
+        <div class="brand">
+          <div class="dots" aria-hidden="true"><i></i><i></i><i></i></div>
+          <div class="brand-mark" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="7" width="10" height="7" rx="1.5" />
+              <path d="M5 7V5a3 3 0 0 1 6 0v2" />
+            </svg>
+          </div>
+          <div class="brand-title">
+            <h1>Secure Connect Platform</h1>
+            <span class="tag-mono">Lab 4</span>
+            <span class="tag-mono">localhost:5000</span>
+          </div>
+        </div>
+
+        <div class="session-cluster">
+          <span id="authStatusPill" class="chip chip--danger">Logged Out</span>
+          <span id="roleBadge" class="chip chip--plain hidden">role: user</span>
+          <span id="socketStatusPill" class="chip chip--danger">Socket: Offline</span>
+          <button id="logoutBtn" class="btn btn--danger btn--sm hidden" type="button">Sign Out</button>
+        </div>
+      </header>
+
+      <!-- Main Workbench Grid -->
+      <main class="workbench">
+        <!-- PANEL 1: Auth & RBAC Rail -->
+        <aside class="pane-auth" aria-labelledby="panel1-title">
+          <div class="pane-head">
+            <div class="pane-head-left">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent);">
+                <circle cx="6.5" cy="8" r="3" />
+                <path d="M9.5 8h5M12.5 8v2.5" />
+              </svg>
+              <h2 id="panel1-title">Auth &amp; RBAC</h2>
+            </div>
+
+            <div class="seg-tabs" role="tablist">
+              <button class="seg-tab active" data-auth-tab="login" type="button">Login</button>
+              <button class="seg-tab" data-auth-tab="signup" type="button">Sign Up</button>
+              <button class="seg-tab" data-auth-tab="admin" type="button">Admin</button>
+            </div>
+          </div>
+
+          <div class="pane-body">
+            <!-- Active Session Card -->
+            <div id="jwtCard" class="jwt-card hidden">
+              <div class="jwt-top">
+                <div class="user-row">
+                  <div id="userAvatar" class="avatar">U</div>
+                  <div class="user-meta">
+                    <div id="userNameDisplay" class="user-name">user</div>
+                    <div id="userEmailDisplay" class="user-sub">email</div>
+                  </div>
+                </div>
+                <button id="copyJwtBtn" class="btn btn--ghost btn--sm" type="button">Copy JWT</button>
+              </div>
+              <pre id="jwtClaimsPre" class="jwt-claims"></pre>
+            </div>
+
+            <!-- Login Form -->
+            <form id="loginForm" class="field-grid">
+              <div class="field">
+                <label for="loginIdentifier">Email or Username</label>
+                <input id="loginIdentifier" type="text" placeholder="victor@example.com" required />
+              </div>
+              <div class="field">
+                <label for="loginPassword">Password</label>
+                <input id="loginPassword" type="password" placeholder="••••••" required />
+              </div>
+              <div class="btn-row">
+                <button class="btn btn--primary" type="submit">Sign In &amp; Issue JWT</button>
+                <button id="clearSessionBtn" class="btn btn--ghost" type="button">Clear Token</button>
+              </div>
+            </form>
+
+            <!-- Signup Form -->
+            <form id="signupForm" class="field-grid hidden">
+              <div class="field-grid field-grid--2">
+                <div class="field">
+                  <label for="signupUsername">Username</label>
+                  <input id="signupUsername" type="text" placeholder="victor" required />
+                </div>
+                <div class="field">
+                  <label for="signupRole">Role</label>
+                  <select id="signupRole">
+                    <option value="user" selected>user</option>
+                    <option value="admin">admin</option>
+                  </select>
+                </div>
+              </div>
+              <div class="field">
+                <label for="signupEmail">Email</label>
+                <input id="signupEmail" type="email" placeholder="victor@example.com" required />
+              </div>
+              <div class="field">
+                <label for="signupPassword">Password</label>
+                <input id="signupPassword" type="password" placeholder="123456" required />
+              </div>
+              <div class="btn-row">
+                <button class="btn btn--primary" type="submit">Create Account</button>
+              </div>
+            </form>
+
+            <!-- Auth Capabilities Summary (visible when logged out) -->
+            <div id="authCapabilitiesCard" class="specs-list">
+              <div class="specs-row">
+                <span class="specs-k">Password Hash</span>
+                <span class="specs-v">bcrypt (10 rounds)</span>
+              </div>
+              <div class="specs-row">
+                <span class="specs-k">Token Transport</span>
+                <span class="specs-v">Bearer + Cookie</span>
+              </div>
+              <div class="specs-row">
+                <span class="specs-k">RBAC Roles</span>
+                <span class="specs-v">user | admin</span>
+              </div>
+            </div>
+
+            <!-- Admin RBAC Directory -->
+            <div id="adminPanel" class="field-grid hidden">
+              <div class="btn-row">
+                <button id="fetchAdminUsersBtn" class="btn btn--primary" type="button">
+                  Load Users &amp; Audit Logs
+                </button>
+              </div>
+              <div class="table-box">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>User</th>
+                      <th>Role</th>
+                      <th>Joined</th>
+                    </tr>
+                  </thead>
+                  <tbody id="adminUsersBody">
+                    <tr>
+                      <td colspan="3" style="color: var(--muted); text-align: center; padding: 18px;">
+                        Requires role: admin (GET /api/admin/users)
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Auth Response Inspector -->
+          <div class="telemetry">
+            <div class="telemetry-bar">
+              <span id="authRespEndpoint" class="telemetry-url">POST /api/auth/*</span>
+              <span id="authRespStatus" class="http-status http-status--idle">IDLE</span>
+            </div>
+            <pre id="authRespBody" class="telemetry-pre">Sign up or sign in to inspect JWT token and cookie issuance.</pre>
+          </div>
+        </aside>
+
+        <!-- UPPER RIGHT SPLIT: Notes + Chat -->
+        <div class="pane-upper">
+          <!-- PANEL 2: Secure Notes Manager -->
+          <section class="pane-notes" aria-labelledby="panel2-title">
+            <div class="pane-head">
+              <div class="pane-head-left">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent);">
+                  <path d="M4 2.5h5l3 3v8H4z" />
+                  <path d="M9 2.5v3h3M6 8.5h4M6 11h3" />
+                </svg>
+                <h2 id="panel2-title">Secure Notes</h2>
+                <span id="notesCountTag" class="tag-mono">0</span>
+              </div>
+
+              <div class="btn-row">
+                <button id="refreshNotesBtn" class="btn btn--sm" type="button">Sync Notes</button>
+                <button id="testNotesNoTokenBtn" class="btn btn--danger btn--sm" type="button">Test 403</button>
+              </div>
+            </div>
+
+            <form id="noteForm" class="notes-compose">
+              <input id="editingNoteId" type="hidden" value="" />
+              <div class="field">
+                <label for="noteTitle">Title</label>
+                <input id="noteTitle" type="text" placeholder="My First Note" required />
+              </div>
+              <div class="field">
+                <label for="noteContent">Content</label>
+                <textarea id="noteContent" placeholder="This is my first note of web dev -III" required></textarea>
+              </div>
+              <div class="btn-row">
+                <button id="noteSubmitBtn" class="btn btn--primary btn--sm" type="submit">Save Note</button>
+                <button id="cancelEditBtn" class="btn btn--ghost btn--sm hidden" type="button">Cancel Edit</button>
+              </div>
+            </form>
+
+            <div id="notesList" class="notes-list">
+              <div class="empty-box">Click "Sync Notes" while logged out to test 403 protection, or sign in to manage notes.</div>
+            </div>
+
+            <div class="telemetry">
+              <div class="telemetry-bar">
+                <span id="notesRespEndpoint" class="telemetry-url">/api/notes</span>
+                <span id="notesRespStatus" class="http-status http-status--idle">IDLE</span>
+              </div>
+              <pre id="notesRespBody" class="telemetry-pre">Protected by JWT middleware (Cookie or Bearer).</pre>
+            </div>
+          </section>
+
+          <!-- PANEL 3: Real-Time Socket.IO Chat -->
+          <section class="pane-chat" aria-labelledby="panel3-title">
+            <div class="pane-head">
+              <div class="pane-head-left">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent);">
+                  <path d="M2.5 3.5h11v7.5H6l-3.5 2.5z" />
+                </svg>
+                <h2 id="panel3-title">Live Chat</h2>
+              </div>
+
+              <button id="testSocketRejectBtn" class="btn btn--danger btn--sm" type="button">Test Unauth Socket</button>
+            </div>
+
+            <div class="pane-body">
+              <div class="room-strip">
+                <div id="roomPills" class="room-tabs">
+                  <button class="room-btn active" data-room="general" type="button">#general <span class="room-count">0</span></button>
+                  <button class="room-btn" data-room="backend-team" type="button">#backend-team <span class="room-count">0</span></button>
+                  <button class="room-btn" data-room="lab-help" type="button">#lab-help <span class="room-count">0</span></button>
+                  <button class="room-btn" data-room="dev" type="button">#dev <span class="room-count">0</span></button>
+                  <button class="room-btn" data-room="study" type="button">#study <span class="room-count">0</span></button>
+                </div>
+              </div>
+
+              <div class="presence-bar">
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                  <span>Online in <strong id="activeRoomLabel" style="color: var(--ink);">#general</strong> (<span id="onlineCountLabel">0</span>)</span>
+                  <div id="onlineUsersList" style="display: flex; gap: 6px; flex-wrap: wrap;">
+                    <span style="color: var(--soft);">Offline</span>
+                  </div>
+                </div>
+                <form id="customRoomForm" class="custom-room">
+                  <input id="customRoomInput" type="text" placeholder="custom room" aria-label="Custom chat room" />
+                  <button class="btn btn--sm" type="submit">Join</button>
+                </form>
+              </div>
+
+              <div id="chatFeed" class="chat-feed" aria-live="polite">
+                <div class="chat-system">Sign in to authenticate Socket.IO handshake and join #general.</div>
+              </div>
+
+              <div id="typingIndicator" class="typing-bar"></div>
+
+              <form id="chatForm" class="chat-compose">
+                <input id="chatInput" type="text" placeholder="Message #general..." disabled aria-label="Chat message" />
+                <button id="chatSendBtn" class="btn btn--primary chat-send-icon" type="submit" disabled aria-label="Send message">
+                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M8 13V3.5M3.8 7.5 8 3.3l4.2 4.2" />
+                  </svg>
+                </button>
+              </form>
+            </div>
+          </section>
+        </div>
+
+        <!-- PANEL 4: Live EventEmitter Audit Terminal -->
+        <section class="pane-events" aria-labelledby="panel4-title">
+          <div class="term-head">
+            <div class="pane-head-left">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent);">
+                <path d="m3.5 4.5 3.5 3.5-3.5 3.5M8.5 11.5h4" />
+              </svg>
+              <h2 id="panel4-title">EventEmitter Audit Stream</h2>
+              <span class="tag-mono">events/appEvents.js</span>
+              <span id="eventCountPill" class="tag-mono">0 / 50</span>
+            </div>
+
+            <div class="btn-row">
+              <div class="seg-tabs" id="eventFilterTabs">
+                <button class="seg-tab active" data-event-filter="all" type="button">All</button>
+                <button class="seg-tab" data-event-filter="auth" type="button">Auth</button>
+                <button class="seg-tab" data-event-filter="notes" type="button">Notes</button>
+                <button class="seg-tab" data-event-filter="security" type="button">Security</button>
+              </div>
+              <span id="eventsRespStatus" class="http-status http-status--idle">IDLE</span>
+              <button id="fetchEventsBtn" class="btn btn--sm" type="button">GET /api/events</button>
+              <button id="clearEventsViewBtn" class="btn btn--ghost btn--sm" type="button">Clear</button>
+            </div>
+          </div>
+
+          <div id="auditLog" class="term-body" aria-live="polite">
+            <div style="padding: 12px 16px; color: var(--muted);">
+              Sign in to stream live EventEmitter logs over Socket.IO, or click GET /api/events to inspect recent records.
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    (() => {
+      const STORAGE_TOKEN_KEY = 'lab4_jwt_token';
+      const STORAGE_USER_KEY = 'lab4_user';
+
+      const state = {
+        token: localStorage.getItem(STORAGE_TOKEN_KEY) || '',
+        user: null,
+        socket: null,
+        activeRoom: 'general',
+        roomCounts: {},
+        notes: [],
+        events: [],
+        eventFilter: 'all',
+        typingUsers: new Set(),
+        typingTimer: null,
+        isTyping: false,
+      };
+
+      try {
+        const savedUser = localStorage.getItem(STORAGE_USER_KEY);
+        if (savedUser) state.user = JSON.parse(savedUser);
+      } catch {
+        state.user = null;
+      }
+
+      const el = {
+        authStatusPill: document.getElementById('authStatusPill'),
+        roleBadge: document.getElementById('roleBadge'),
+        socketStatusPill: document.getElementById('socketStatusPill'),
+        logoutBtn: document.getElementById('logoutBtn'),
+
+        authTabs: document.querySelectorAll('[data-auth-tab]'),
+        jwtCard: document.getElementById('jwtCard'),
+        authCapabilitiesCard: document.getElementById('authCapabilitiesCard'),
+        userAvatar: document.getElementById('userAvatar'),
+        userNameDisplay: document.getElementById('userNameDisplay'),
+        userEmailDisplay: document.getElementById('userEmailDisplay'),
+        copyJwtBtn: document.getElementById('copyJwtBtn'),
+        jwtClaimsPre: document.getElementById('jwtClaimsPre'),
+
+        loginForm: document.getElementById('loginForm'),
+        loginIdentifier: document.getElementById('loginIdentifier'),
+        loginPassword: document.getElementById('loginPassword'),
+        clearSessionBtn: document.getElementById('clearSessionBtn'),
+
+        signupForm: document.getElementById('signupForm'),
+        signupUsername: document.getElementById('signupUsername'),
+        signupEmail: document.getElementById('signupEmail'),
+        signupPassword: document.getElementById('signupPassword'),
+        signupRole: document.getElementById('signupRole'),
+
+        adminPanel: document.getElementById('adminPanel'),
+        fetchAdminUsersBtn: document.getElementById('fetchAdminUsersBtn'),
+        adminUsersBody: document.getElementById('adminUsersBody'),
+
+        authRespEndpoint: document.getElementById('authRespEndpoint'),
+        authRespStatus: document.getElementById('authRespStatus'),
+        authRespBody: document.getElementById('authRespBody'),
+
+        notesCountTag: document.getElementById('notesCountTag'),
+        refreshNotesBtn: document.getElementById('refreshNotesBtn'),
+        testNotesNoTokenBtn: document.getElementById('testNotesNoTokenBtn'),
+        noteForm: document.getElementById('noteForm'),
+        editingNoteId: document.getElementById('editingNoteId'),
+        noteTitle: document.getElementById('noteTitle'),
+        noteContent: document.getElementById('noteContent'),
+        noteSubmitBtn: document.getElementById('noteSubmitBtn'),
+        cancelEditBtn: document.getElementById('cancelEditBtn'),
+        notesList: document.getElementById('notesList'),
+        notesRespEndpoint: document.getElementById('notesRespEndpoint'),
+        notesRespStatus: document.getElementById('notesRespStatus'),
+        notesRespBody: document.getElementById('notesRespBody'),
+
+        roomPills: document.getElementById('roomPills'),
+        customRoomForm: document.getElementById('customRoomForm'),
+        customRoomInput: document.getElementById('customRoomInput'),
+        activeRoomLabel: document.getElementById('activeRoomLabel'),
+        onlineCountLabel: document.getElementById('onlineCountLabel'),
+        onlineUsersList: document.getElementById('onlineUsersList'),
+        chatFeed: document.getElementById('chatFeed'),
+        typingIndicator: document.getElementById('typingIndicator'),
+        chatForm: document.getElementById('chatForm'),
+        chatInput: document.getElementById('chatInput'),
+        chatSendBtn: document.getElementById('chatSendBtn'),
+        testSocketRejectBtn: document.getElementById('testSocketRejectBtn'),
+
+        fetchEventsBtn: document.getElementById('fetchEventsBtn'),
+        clearEventsViewBtn: document.getElementById('clearEventsViewBtn'),
+        eventFilterTabs: document.querySelectorAll('[data-event-filter]'),
+        eventCountPill: document.getElementById('eventCountPill'),
+        eventsRespStatus: document.getElementById('eventsRespStatus'),
+        auditLog: document.getElementById('auditLog'),
+      };
+
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function initials(name) {
+        const clean = String(name || '?').trim();
+        return clean.slice(0, 2).toUpperCase();
+      }
+
+      function formatTime(iso) {
+        try {
+          return new Date(iso).toLocaleTimeString([], {
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+          });
+        } catch {
+          return '';
+        }
+      }
+
+      function decodeJwtPayload(token) {
+        try {
+          const base64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+          return JSON.parse(atob(base64));
+        } catch {
+          return null;
+        }
+      }
+
+      function renderHttpBox(prefix, method, url, status, statusText, data) {
+        const endpointEl = el[`${prefix}RespEndpoint`];
+        const statusEl = el[`${prefix}RespStatus`];
+        const bodyEl = el[`${prefix}RespBody`];
+
+        if (endpointEl) endpointEl.textContent = `${method} ${url}`;
+        if (statusEl) {
+          statusEl.textContent = `${status} ${statusText}`.trim();
+          statusEl.className = `http-status ${status >= 200 && status < 300 ? 'http-status--2xx' : 'http-status--4xx'}`;
+        }
+        if (bodyEl) {
+          bodyEl.textContent = typeof data === 'string' ? data : JSON.stringify(data, null, 2);
+        }
+      }
+
+      async function apiFetch(url, options = {}) {
+        const { skipAuth = false, ...fetchOptions } = options;
+        const headers = {
+          'Content-Type': 'application/json',
+          ...(fetchOptions.headers || {}),
+        };
+
+        if (!skipAuth && state.token) {
+          headers.Authorization = `Bearer ${state.token}`;
+        }
+
+        const res = await fetch(url, {
+          ...fetchOptions,
+          headers,
+          credentials: skipAuth ? 'omit' : 'include',
+        });
+
+        const text = await res.text();
+        let payload = {};
+        try {
+          payload = text ? JSON.parse(text) : {};
+        } catch {
+          payload = { raw: text };
+        }
+
+        return { status: res.status, statusText: res.statusText, ok: res.ok, data: payload };
+      }
+
+      function updateSessionUI() {
+        const authenticated = Boolean(state.token && state.user);
+
+        if (authenticated) {
+          el.authStatusPill.className = 'chip chip--ok';
+          el.authStatusPill.textContent = `@${state.user.username}`;
+
+          el.roleBadge.className = `chip chip--plain ${state.user.role === 'admin' ? 'chip--warn' : 'chip--accent'}`;
+          el.roleBadge.textContent = `role: ${state.user.role}`;
+          el.roleBadge.classList.remove('hidden');
+          el.logoutBtn.classList.remove('hidden');
+
+          el.jwtCard.classList.remove('hidden');
+          el.authCapabilitiesCard.classList.add('hidden');
+          el.userAvatar.textContent = initials(state.user.username);
+          el.userNameDisplay.textContent = state.user.username;
+          el.userEmailDisplay.textContent = state.user.email || state.user.id;
+          const claims = decodeJwtPayload(state.token);
+          el.jwtClaimsPre.textContent = claims ? JSON.stringify(claims, null, 2) : state.token;
+
+          el.chatInput.disabled = false;
+          el.chatSendBtn.disabled = false;
+        } else {
+          el.authStatusPill.className = 'chip chip--danger';
+          el.authStatusPill.textContent = 'Logged Out';
+          el.roleBadge.classList.add('hidden');
+          el.logoutBtn.classList.add('hidden');
+          el.jwtCard.classList.add('hidden');
+          el.authCapabilitiesCard.classList.remove('hidden');
+          el.chatInput.disabled = true;
+          el.chatSendBtn.disabled = true;
+        }
+      }
+
+      function setSession(token, user) {
+        state.token = token || '';
+        state.user = user || null;
+        if (state.token && state.user) {
+          localStorage.setItem(STORAGE_TOKEN_KEY, state.token);
+          localStorage.setItem(STORAGE_USER_KEY, JSON.stringify(state.user));
+        } else {
+          localStorage.removeItem(STORAGE_TOKEN_KEY);
+          localStorage.removeItem(STORAGE_USER_KEY);
+        }
+        updateSessionUI();
+      }
+
+      // Copy JWT button micro-interaction (icon/label swap)
+      el.copyJwtBtn.addEventListener('click', async () => {
+        if (!state.token) return;
+        try {
+          await navigator.clipboard.writeText(state.token);
+          const prev = el.copyJwtBtn.textContent;
+          el.copyJwtBtn.textContent = 'Copied';
+          setTimeout(() => { el.copyJwtBtn.textContent = prev; }, 1500);
+        } catch {
+          el.copyJwtBtn.textContent = 'Copy Failed';
+        }
+      });
+
+      // Auth Tab Switching
+      el.authTabs.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.authTab;
+          el.authTabs.forEach((b) => b.classList.toggle('active', b === btn));
+          el.loginForm.classList.toggle('hidden', target !== 'login');
+          el.signupForm.classList.toggle('hidden', target !== 'signup');
+          el.adminPanel.classList.toggle('hidden', target !== 'admin');
+        });
+      });
+
+      // Signup
+      el.signupForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const body = {
+          username: el.signupUsername.value.trim(),
+          email: el.signupEmail.value.trim(),
+          password: el.signupPassword.value,
+          role: el.signupRole.value,
+        };
+        const resp = await apiFetch('/api/auth/signup', {
+          method: 'POST',
+          skipAuth: true,
+          body: JSON.stringify(body),
+        });
+        renderHttpBox('auth', 'POST', '/api/auth/signup', resp.status, resp.statusText, resp.data);
+
+        if (resp.ok) {
+          el.loginIdentifier.value = body.email;
+          el.loginPassword.value = body.password;
+          el.signupPassword.value = '';
+          if (state.token) fetchEvents();
+        }
+      });
+
+      // Login
+      el.loginForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const resp = await apiFetch('/api/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({
+            identifier: el.loginIdentifier.value.trim(),
+            password: el.loginPassword.value,
+          }),
+        });
+        renderHttpBox('auth', 'POST', '/api/auth/login', resp.status, resp.statusText, resp.data);
+
+        if (resp.ok && resp.data.token) {
+          setSession(resp.data.token, resp.data.user);
+          connectSocket();
+          await Promise.all([fetchNotes(), fetchEvents()]);
+        }
+      });
+
+      // Logout / Clear Session
+      async function logoutUser() {
+        await apiFetch('/api/auth/logout', { method: 'POST' });
+        setSession('', null);
+        disconnectSocket();
+        state.notes = [];
+        renderNotes();
+        renderHttpBox('auth', 'POST', '/api/auth/logout', 200, 'OK', {
+          message: 'Session cleared (cookie + localStorage JWT)',
+        });
+      }
+
+      el.logoutBtn.addEventListener('click', logoutUser);
+      el.clearSessionBtn.addEventListener('click', logoutUser);
+
+      // Admin RBAC Users
+      el.fetchAdminUsersBtn.addEventListener('click', async () => {
+        const resp = await apiFetch('/api/admin/users', { method: 'GET' });
+        renderHttpBox('auth', 'GET', '/api/admin/users', resp.status, resp.statusText, resp.data);
+
+        if (!resp.ok) {
+          el.adminUsersBody.innerHTML = `
+            <tr>
+              <td colspan="3" style="color: var(--danger); text-align: center; padding: 14px;">
+                ${resp.status} ${escapeHtml(resp.data.message || 'Access denied')}
+              </td>
+            </tr>
+          `;
+          return;
+        }
+
+        const users = Array.isArray(resp.data.users) ? resp.data.users : [];
+        if (users.length === 0) {
+          el.adminUsersBody.innerHTML = `
+            <tr><td colspan="3" style="color: var(--muted); text-align: center;">No users registered.</td></tr>
+          `;
+          return;
+        }
+
+        el.adminUsersBody.innerHTML = users
+          .map(
+            (u) => `
+            <tr>
+              <td>
+                <div style="font-weight: 500; color: var(--ink);">${escapeHtml(u.username)}</div>
+                <div style="font-family: var(--font-mono); font-size: 11px; color: var(--muted);">${escapeHtml(u.email)}</div>
+              </td>
+              <td><span class="chip chip--plain ${u.role === 'admin' ? 'chip--warn' : 'chip--accent'}" style="height: 22px;">${escapeHtml(u.role)}</span></td>
+              <td style="font-family: var(--font-mono); font-size: 11px; color: var(--muted);">${escapeHtml(formatTime(u.createdAt))}</td>
+            </tr>
+          `
+          )
+          .join('');
+
+        if (Array.isArray(resp.data.auditLogs)) {
+          state.events = resp.data.auditLogs;
+          renderEvents();
+        }
+      });
+
+      // Notes Management
+      function resetNoteForm() {
+        el.editingNoteId.value = '';
+        el.noteTitle.value = '';
+        el.noteContent.value = '';
+        el.noteSubmitBtn.textContent = 'Save Note';
+        el.cancelEditBtn.classList.add('hidden');
+      }
+
+      function renderNotes() {
+        el.notesCountTag.textContent = String(state.notes.length);
+
+        if (!Array.isArray(state.notes) || state.notes.length === 0) {
+          el.notesList.innerHTML = `
+            <div class="empty-box">
+              ${state.token ? 'No notes yet. Create one above.' : 'Logged out — protected notes require a valid JWT.'}
+            </div>
+          `;
+          return;
+        }
+
+        el.notesList.innerHTML = state.notes
+          .map(
+            (note) => `
+            <article class="note-row" data-note-id="${escapeHtml(note._id)}">
+              <div class="note-row-top">
+                <div class="note-title">${escapeHtml(note.title)}</div>
+                <div class="note-actions">
+                  <button class="btn btn--ghost btn--sm edit-note-btn" data-id="${escapeHtml(note._id)}" type="button">Edit</button>
+                  <button class="btn btn--danger btn--sm delete-note-btn" data-id="${escapeHtml(note._id)}" type="button">Delete</button>
+                </div>
+              </div>
+              <div class="note-content">${escapeHtml(note.content)}</div>
+              <div class="note-meta">
+                <span>id: ${escapeHtml(note._id)}</span>
+                <span>owner: ${escapeHtml(note.owner)}</span>
+                <span>${escapeHtml(formatTime(note.updatedAt))}</span>
+              </div>
+            </article>
+          `
+          )
+          .join('');
+      }
+
+      async function fetchNotes(skipAuth = false) {
+        const resp = await apiFetch('/api/notes', { method: 'GET', skipAuth });
+        renderHttpBox('notes', 'GET', '/api/notes', resp.status, resp.statusText, resp.data);
+        state.notes = resp.ok && Array.isArray(resp.data) ? resp.data : [];
+        renderNotes();
+      }
+
+      el.refreshNotesBtn.addEventListener('click', () => fetchNotes(false));
+      el.testNotesNoTokenBtn.addEventListener('click', () => fetchNotes(true));
+      el.cancelEditBtn.addEventListener('click', resetNoteForm);
+
+      el.noteForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const editId = el.editingNoteId.value.trim();
+        const payload = {
+          title: el.noteTitle.value.trim(),
+          content: el.noteContent.value.trim(),
+        };
+
+        const method = editId ? 'PUT' : 'POST';
+        const url = editId ? `/api/notes/${encodeURIComponent(editId)}` : '/api/notes';
+
+        const resp = await apiFetch(url, {
+          method,
+          body: JSON.stringify(payload),
+        });
+        renderHttpBox('notes', method, url, resp.status, resp.statusText, resp.data);
+
+        if (resp.ok) {
+          resetNoteForm();
+          await fetchNotes();
+          await fetchEvents();
+        }
+      });
+
+      el.notesList.addEventListener('click', async (e) => {
+        const editBtn = e.target.closest('.edit-note-btn');
+        if (editBtn) {
+          const note = state.notes.find((n) => n._id === editBtn.dataset.id);
+          if (!note) return;
+          el.editingNoteId.value = note._id;
+          el.noteTitle.value = note.title;
+          el.noteContent.value = note.content;
+          el.noteSubmitBtn.textContent = 'Update Note';
+          el.cancelEditBtn.classList.remove('hidden');
+          el.noteTitle.focus();
+          return;
+        }
+
+        const delBtn = e.target.closest('.delete-note-btn');
+        if (delBtn) {
+          const id = delBtn.dataset.id;
+          const url = `/api/notes/${encodeURIComponent(id)}`;
+          const resp = await apiFetch(url, { method: 'DELETE' });
+          renderHttpBox('notes', 'DELETE', url, resp.status, resp.statusText, resp.data);
+          if (resp.ok) {
+            if (el.editingNoteId.value === id) resetNoteForm();
+            await fetchNotes();
+            await fetchEvents();
+          }
+        }
+      });
+
+      // Socket.IO Real-Time Chat
+      function appendChatSystem(text) {
+        const div = document.createElement('div');
+        div.className = 'chat-system';
+        div.textContent = text;
+        el.chatFeed.appendChild(div);
+        el.chatFeed.scrollTop = el.chatFeed.scrollHeight;
+      }
+
+      function appendChatMessage({ username, message, timestamp }) {
+        const isSelf = state.user && username === state.user.username;
+        const row = document.createElement('div');
+        row.className = `msg-row ${isSelf ? 'msg-row--me' : ''}`;
+        row.innerHTML = `
+          <div class="avatar avatar--sm">${escapeHtml(initials(username))}</div>
+          <div class="msg-bubble">
+            <div class="msg-head">
+              <span class="msg-author">${escapeHtml(username)}</span>
+              <span class="msg-time">${escapeHtml(formatTime(timestamp))}</span>
+            </div>
+            <div class="msg-text">${escapeHtml(message)}</div>
+          </div>
+        `;
+        el.chatFeed.appendChild(row);
+        el.chatFeed.scrollTop = el.chatFeed.scrollHeight;
+      }
+
+      function renderTyping() {
+        const names = Array.from(state.typingUsers);
+        if (names.length === 0) {
+          el.typingIndicator.innerHTML = '';
+          return;
+        }
+        const text = names.length === 1
+          ? `${names[0]} is typing`
+          : `${names.join(', ')} are typing`;
+        el.typingIndicator.innerHTML = `
+          <span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span>${escapeHtml(text)}</span>
+        `;
+      }
+
+      function renderRoomPills() {
+        const knownRooms = new Set(['general', 'backend-team', 'lab-help', 'dev', 'study', state.activeRoom]);
+        Object.keys(state.roomCounts).forEach((r) => knownRooms.add(r));
+
+        el.roomPills.innerHTML = Array.from(knownRooms)
+          .map((room) => {
+            const count = state.roomCounts[room] || 0;
+            const active = room === state.activeRoom ? 'active' : '';
+            return `<button class="room-btn ${active}" data-room="${escapeHtml(room)}" type="button">#${escapeHtml(room)} <span class="room-count">${count}</span></button>`;
+          })
+          .join('');
+
+        el.activeRoomLabel.textContent = `#${state.activeRoom}`;
+        el.chatInput.placeholder = `Message #${state.activeRoom}...`;
+      }
+
+      function disconnectSocket() {
+        if (state.socket) {
+          state.socket.disconnect();
+          state.socket = null;
+        }
+        state.typingUsers.clear();
+        state.roomCounts = {};
+        renderTyping();
+        renderRoomPills();
+        el.onlineCountLabel.textContent = '0';
+        el.onlineUsersList.innerHTML = `<span style="color: var(--soft);">Offline</span>`;
+        el.socketStatusPill.className = 'chip chip--danger';
+        el.socketStatusPill.textContent = 'Socket: Offline';
+      }
+
+      function connectSocket() {
+        if (!state.token || typeof io !== 'function') return;
+        disconnectSocket();
+
+        const socket = io({
+          auth: {
+            token: state.token,
+            room: state.activeRoom,
+          },
+        });
+
+        state.socket = socket;
+
+        socket.on('connect', () => {
+          el.socketStatusPill.className = 'chip chip--ok';
+          el.socketStatusPill.textContent = `Socket: ${socket.id}`;
+        });
+
+        socket.on('connect_error', (err) => {
+          el.socketStatusPill.className = 'chip chip--danger';
+          el.socketStatusPill.textContent = `Socket: ${err.message}`;
+          appendChatSystem(`Handshake rejected: ${err.message}`);
+        });
+
+        socket.on('disconnect', () => {
+          el.socketStatusPill.className = 'chip chip--danger';
+          el.socketStatusPill.textContent = 'Socket: Offline';
+        });
+
+        socket.on('roomJoined', ({ room }) => {
+          state.activeRoom = room;
+          state.typingUsers.clear();
+          renderTyping();
+          renderRoomPills();
+          appendChatSystem(`Joined #${room}`);
+        });
+
+        socket.on('roomUsers', ({ room, count, users }) => {
+          if (room !== state.activeRoom) return;
+          el.onlineCountLabel.textContent = String(count);
+          if (!users || users.length === 0) {
+            el.onlineUsersList.innerHTML = `<span style="color: var(--soft);">No active users</span>`;
+            return;
+          }
+          el.onlineUsersList.innerHTML = users
+            .map((u) => `<span class="presence-chip">${escapeHtml(u.username)}</span>`)
+            .join('');
+        });
+
+        socket.on('roomsOverview', (counts) => {
+          state.roomCounts = counts || {};
+          renderRoomPills();
+        });
+
+        socket.on('message', (msg) => {
+          if (msg.room === state.activeRoom) {
+            state.typingUsers.delete(msg.username);
+            renderTyping();
+            appendChatMessage(msg);
+          }
+        });
+
+        socket.on('typing', ({ username, room }) => {
+          if (room === state.activeRoom && (!state.user || username !== state.user.username)) {
+            state.typingUsers.add(username);
+            renderTyping();
+          }
+        });
+
+        socket.on('stopTyping', ({ username, room }) => {
+          if (room === state.activeRoom) {
+            state.typingUsers.delete(username);
+            renderTyping();
+          }
+        });
+
+        socket.on('audit:event', (entry) => {
+          if (!entry) return;
+          if (!state.events.some((ev) => ev.id === entry.id)) {
+            state.events.unshift(entry);
+            if (state.events.length > 50) state.events.pop();
+            renderEvents();
+          }
+        });
+      }
+
+      function switchRoom(roomName) {
+        const cleaned = String(roomName || '').trim() || 'general';
+        state.activeRoom = cleaned;
+        renderRoomPills();
+        if (state.socket && state.socket.connected) {
+          state.socket.emit('joinRoom', cleaned);
+        }
+      }
+
+      el.roomPills.addEventListener('click', (e) => {
+        const pill = e.target.closest('.room-btn');
+        if (pill) switchRoom(pill.dataset.room);
+      });
+
+      el.customRoomForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const room = el.customRoomInput.value.trim();
+        if (!room) return;
+        el.customRoomInput.value = '';
+        switchRoom(room);
+      });
+
+      el.chatInput.addEventListener('input', () => {
+        if (!state.socket || !state.socket.connected) return;
+        if (!state.isTyping) {
+          state.isTyping = true;
+          state.socket.emit('typing', { room: state.activeRoom });
+        }
+        clearTimeout(state.typingTimer);
+        state.typingTimer = setTimeout(() => {
+          state.isTyping = false;
+          state.socket?.emit('stopTyping', { room: state.activeRoom });
+        }, 1200);
+      });
+
+      el.chatForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const text = el.chatInput.value.trim();
+        if (!text || !state.socket || !state.socket.connected) return;
+
+        clearTimeout(state.typingTimer);
+        if (state.isTyping) {
+          state.isTyping = false;
+          state.socket.emit('stopTyping', { room: state.activeRoom });
+        }
+
+        state.socket.emit('sendMessage', { room: state.activeRoom, message: text });
+        el.chatInput.value = '';
+      });
+
+      el.testSocketRejectBtn.addEventListener('click', () => {
+        if (typeof io !== 'function') return;
+        const probe = io({
+          forceNew: true,
+          reconnection: false,
+          auth: { token: '' },
+        });
+        probe.on('connect_error', (err) => {
+          appendChatSystem(`Blocked unauthenticated socket: "${err.message}"`);
+          probe.close();
+          if (state.token) fetchEvents();
+        });
+      });
+
+      // EventEmitter Audit Terminal
+      function eventLineClass(type) {
+        if (type === 'user:registered') return 'term-line--reg';
+        if (type === 'user:login') return 'term-line--login';
+        if (type && type.startsWith('note:')) return 'term-line--note';
+        if (type && type.startsWith('security:')) return 'term-line--sec';
+        return '';
+      }
+
+      function matchesEventFilter(type) {
+        if (state.eventFilter === 'all') return true;
+        if (state.eventFilter === 'auth') return type && type.startsWith('user:');
+        if (state.eventFilter === 'notes') return type && type.startsWith('note:');
+        if (state.eventFilter === 'security') return type && type.startsWith('security:');
+        return true;
+      }
+
+      function renderEvents() {
+        el.eventCountPill.textContent = `${state.events.length} / 50`;
+        const visible = state.events.filter((ev) => matchesEventFilter(ev.type));
+
+        if (visible.length === 0) {
+          el.auditLog.innerHTML = `<div style="padding: 12px 16px; color: var(--soft);">No matching audit records.</div>`;
+          return;
+        }
+
+        el.auditLog.innerHTML = visible
+          .map(
+            (ev) => `
+            <div class="term-line ${eventLineClass(ev.type)}">
+              <span class="term-ts">${escapeHtml(formatTime(ev.timestamp))}</span>
+              <span class="term-type">${escapeHtml(ev.type)}</span>
+              <span class="term-msg">${escapeHtml(ev.message)}</span>
+            </div>
+          `
+          )
+          .join('');
+      }
+
+      async function fetchEvents() {
+        const resp = await apiFetch('/api/events', { method: 'GET' });
+        el.eventsRespStatus.textContent = `${resp.status} ${resp.statusText}`.trim();
+        el.eventsRespStatus.className = `http-status ${resp.ok ? 'http-status--2xx' : 'http-status--4xx'}`;
+
+        if (resp.ok && Array.isArray(resp.data.events)) {
+          state.events = resp.data.events;
+          renderEvents();
+        } else if (!resp.ok) {
+          el.auditLog.innerHTML = `
+            <div class="term-line term-line--sec">
+              <span class="term-ts">${escapeHtml(formatTime(new Date().toISOString()))}</span>
+              <span class="term-type">GET /api/events</span>
+              <span class="term-msg">${resp.status} ${escapeHtml(resp.data.message || 'Unauthorized')}</span>
+            </div>
+          `;
+        }
+      }
+
+      el.fetchEventsBtn.addEventListener('click', fetchEvents);
+      el.clearEventsViewBtn.addEventListener('click', () => {
+        state.events = [];
+        renderEvents();
+      });
+
+      el.eventFilterTabs.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.eventFilter = btn.dataset.eventFilter;
+          el.eventFilterTabs.forEach((b) => b.classList.toggle('active', b === btn));
+          renderEvents();
+        });
+      });
+
+      async function bootstrap() {
+        updateSessionUI();
+        renderRoomPills();
+
+        if (state.token) {
+          const me = await apiFetch('/api/auth/me', { method: 'GET' });
+          if (me.ok && me.data.user) {
+            setSession(state.token, me.data.user);
+            connectSocket();
+            await Promise.all([fetchNotes(), fetchEvents()]);
+          } else {
+            setSession('', null);
+          }
+        }
+      }
+
+      bootstrap();
+    })();
+  </script>
+</body>
+</html>

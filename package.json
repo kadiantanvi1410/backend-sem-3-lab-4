@@ -1,0 +1,17 @@
+{
+  "name": "secure-connect-platform",
+  "version": "1.0.0",
+  "description": "Secure Connect and Communication Platform (Lab 4) - JWT Auth, RBAC, Secure Notes API, EventEmitter Audit Stream, and Socket.IO Real-Time Chat",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "bcrypt": "^5.1.1",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^8.9.5",
+    "socket.io": "^4.8.1"
+  }
+}
